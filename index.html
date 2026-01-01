@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CloudCode Generator</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/theme/dracula.min.css">
+<style>
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(to right, #667eea, #764ba2);
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .container {
+    background: #1f1f2e;
+    padding: 30px;
+    border-radius: 20px;
+    box-shadow: 0 15px 30px rgba(0,0,0,0.5);
+    width: 90%;
+    max-width: 1000px;
+    position: relative;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .header img {
+    width: 50px;
+    height: 50px;
+    margin-right: 15px;
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 1.8rem;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 15px;
+    justify-content: center;
+  }
+  .controls input, .controls select, .controls button {
+    padding: 10px 15px;
+    border-radius: 10px;
+    border: none;
+    font-size: 14px;
+  }
+  .controls input, .controls select {
+    flex: 1;
+    min-width: 150px;
+  }
+  .controls button {
+    background: #ff6b6b;
+    color: #fff;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+  .controls button:hover {
+    background: #ff4757;
+  }
+  #editor {
+    height: 400px;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  #downloadBtn {
+    display: none;
+    margin-top: 15px;
+    background: #2ed573;
+    color: #1e1e2f;
+    text-decoration: none;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-weight: bold;
+    display: inline-block;
+    transition: 0.3s;
+  }
+  #downloadBtn:hover {
+    background: #28a745;
+    color: #fff;
+  }
+  /* Overlay Loading */
+  #loadingOverlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(31,31,46,0.9);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    border-radius: 20px;
+    z-index: 10;
+    display: none;
+  }
+  .spinner {
+    border: 8px solid #f3f3f3;
+    border-top: 8px solid #ff6b6b;
+    border-radius: 50%;
+    width: 60px;
+    height: 60px;
+    animation: spin 1s linear infinite;
+    margin-bottom: 15px;
+  }
+  @keyframes spin {
+    0% { transform: rotate(0deg);}
+    100% { transform: rotate(360deg);}
+  }
+  #loadingText {
+    font-size: 18px;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <img src="https://cdn-icons-png.flaticon.com/512/1055/1055646.png" alt="CloudCode Logo">
+    <h1>CloudCode Generator</h1>
+  </div>
+
+  <div class="controls">
+    <input type="text" id="fileName" placeholder="Nama file (tanpa ekstensi)">
+    <select id="fileType">
+      <option value="json">.json</option>
+      <option value="html">.html</option>
+      <option value="js">.js</option>
+      <option value="py">.py</option>
+      <option value="lua">.lua</option>
+      <option value="css">.css</option>
+      <option value="php">.php</option>
+      <option value="rb">.rb</option>
+      <option value="c">.c</option>
+      <option value="cpp">.cpp</option>
+      <option value="java">.java</option>
+      <option value="sh">.sh</option>
+      <option value="txt">.txt</option>
+    </select>
+    <button id="generateBtn">Generate File</button>
+  </div>
+
+  <div id="editor">// Tulis kode/script kamu di sini...</div>
+  <a id="downloadBtn" href="#" download>Download File</a>
+
+  <!-- Loading overlay -->
+  <div id="loadingOverlay">
+    <div class="spinner"></div>
+    <div id="loadingText">Sedang mengenerate file...</div>
+  </div>
+</div>
+
+<!-- CodeMirror JS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/htmlmixed/htmlmixed.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/lua/lua.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/php/php.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/ruby/ruby.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/clike/clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.12/mode/shell/shell.min.js"></script>
+
+<script>
+  const editor = CodeMirror(document.getElementById('editor'), {
+    value: '// Tulis kode/script kamu di sini...\n',
+    mode: 'javascript',
+    theme: 'dracula',
+    lineNumbers: true
+  });
+
+  const fileType = document.getElementById('fileType');
+  const generateBtn = document.getElementById('generateBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const fileNameInput = document.getElementById('fileName');
+  const loadingOverlay = document.getElementById('loadingOverlay');
+
+  const modeMap = {
+    json: {mode:{name:'javascript', json:true}, ext:'json'},
+    html: {mode:'htmlmixed', ext:'html'},
+    js: {mode:'javascript', ext:'js'},
+    py: {mode:'python', ext:'py'},
+    lua: {mode:'lua', ext:'lua'},
+    css: {mode:'css', ext:'css'},
+    php: {mode:'php', ext:'php'},
+    rb: {mode:'ruby', ext:'rb'},
+    c: {mode:'text/x-csrc', ext:'c'},
+    cpp: {mode:'text/x-c++src', ext:'cpp'},
+    java: {mode:'text/x-java', ext:'java'},
+    sh: {mode:'shell', ext:'sh'},
+    txt: {mode:'text/plain', ext:'txt'}
+  };
+
+  // Update syntax highlight
+  fileType.addEventListener('change', () => {
+    const selected = fileType.value;
+    const mode = modeMap[selected].mode || 'text/plain';
+    editor.setOption('mode', mode);
+  });
+
+  generateBtn.addEventListener('click', () => {
+    // tampilkan overlay loading
+    loadingOverlay.style.display = 'flex';
+    downloadBtn.style.display = 'none';
+
+    // proses generate 10 detik
+    setTimeout(() => {
+      const code = editor.getValue();
+      const name = fileNameInput.value.trim() || 'code';
+      const selected = fileType.value;
+      const ext = modeMap[selected].ext || 'txt';
+      const blob = new Blob([code], {type:'text/plain'});
+      const url = URL.createObjectURL(blob);
+
+      downloadBtn.href = url;
+      downloadBtn.download = `${name}.${ext}`;
+      downloadBtn.style.display = 'inline-block';
+
+      // sembunyikan overlay
+      loadingOverlay.style.display = 'none';
+    }, 10000); // 10 detik
+  });
+</script>
+
+</body>
+</html>
